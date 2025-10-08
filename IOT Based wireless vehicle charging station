@@ -1,0 +1,47 @@
+#include <WiFi.h>
+#include <ThingSpeak.h>
+
+const char* ssid = "YourWiFi";       
+const char* pass = "YourPassword";   
+
+WiFiClient client;
+unsigned long channelID = 1234567;   // Your ThingSpeak Channel ID
+const char* writeAPI = "YOUR_WRITE_API_KEY";
+
+int relayPin = 5;      // Controls wireless charging ON/OFF
+int currentPin = 34;   // Current sensor pin
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(relayPin, OUTPUT);
+  digitalWrite(relayPin, LOW);  // Charger OFF initially
+  
+  WiFi.begin(ssid, pass);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500); Serial.print(".");
+  }
+  Serial.println("Connected!");
+  ThingSpeak.begin(client);
+}
+
+void loop() {
+  int sensorValue = analogRead(currentPin);
+  float current = (sensorValue / 4095.0) * 5.0;  // Example scaling
+  
+  if (current < 0.1) {         // No vehicle detected
+    digitalWrite(relayPin, LOW);
+  } else {                     // Vehicle detected, start charging
+    digitalWrite(relayPin, HIGH);
+  }
+
+  // Send data to ThingSpeak
+  ThingSpeak.setField(1, current);
+  ThingSpeak.setField(2, digitalRead(relayPin));
+  ThingSpeak.writeFields(channelID, writeAPI);
+
+  Serial.print("Current: "); Serial.print(current);
+  Serial.print(" A | Charging: ");
+  Serial.println(digitalRead(relayPin) ? "ON" : "OFF");
+
+  delay(15000);  // Update every 15s
+}
